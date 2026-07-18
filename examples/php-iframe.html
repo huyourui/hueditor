@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>HuEditor iframe 嵌入示例（PHP 网页）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 20px; background: #f8fafc; }
+  .wrap { max-width: 1200px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; }
+  h1 { font-size: 20px; margin-bottom: 12px; }
+  #editorFrame { width: 100%; height: 600px; border: 1px solid #e2e8f0; border-radius: 6px; }
+  .btns { margin: 12px 0; }
+  .btns button { margin-right: 8px; padding: 6px 14px; cursor: pointer; }
+  #output { width: 100%; height: 120px; margin-top: 12px; font-family: monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HuEditor iframe 嵌入示例</h1>
+  <div class="btns">
+    <button onclick="setContent()">写入示例内容</button>
+    <button onclick="getContent()">读取内容</button>
+    <button onclick="clearEditor()">清空</button>
+  </div>
+  <!-- iframe 加载 HuEditor.html，同域可直接访问 contentWindow.GlobalMD -->
+  <iframe id="editorFrame" src="../HuEditor.html"></iframe>
+  <textarea id="output" placeholder="此处显示读取到的 Markdown 源码"></textarea>
+</div>
+
+<script>
+const frame = document.getElementById('editorFrame');
+
+// 等待编辑器就绪消息
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'HuEditorReady') {
+    console.log('HuEditor 已就绪，版本：', e.data.version);
+    // 设置上传接口与 Token
+    callEditor('setUploadConfig', { apiUrl: '../upload.php', authToken: 'your-secret-token' });
+  }
+});
+
+// 通过 postMessage 调用编辑器接口
+function callEditor(method, data) {
+  frame.contentWindow.postMessage({ type: method, payload: data }, '*');
+}
+
+function setContent() {
+  const md = '# 示例标题\n\n这是通过 **GlobalMD** 写入的内容。\n\n- 列表项 1\n- 列表项 2\n';
+  callEditor('setContent', md);
+}
+
+function getContent() {
+  // 读取 iframe 中暴露的 GlobalMD 对象（同域可用）
+  const api = frame.contentWindow.GlobalMD;
+  if (api) {
+    document.getElementById('output').value = api.getContent();
+  } else {
+    alert('编辑器尚未加载完成');
+  }
+}
+
+function clearEditor() {
+  callEditor('clear');
+}
+</script>
+</body>
+</html>

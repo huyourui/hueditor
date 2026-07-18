@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>HuEditor Tauri 桌面端嵌入示例</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; font-family: system-ui, sans-serif; }
+  #toolbar { height: 48px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  button { padding: 6px 12px; cursor: pointer; }
+  #editorFrame { flex: 1; border: none; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button onclick="loadContent()">加载文档</button>
+  <button onclick="saveContent()">保存到 Tauri</button>
+  <button onclick="clearEditor()">清空</button>
+</div>
+<!-- Tauri 中可直接加载本地 HTML 资源 -->
+<iframe id="editorFrame" src="../HuEditor.html"></iframe>
+
+<script>
+const frame = document.getElementById('editorFrame');
+
+// 等待编辑器就绪
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'HuEditorReady') {
+    console.log('HuEditor 就绪，版本：', e.data.version);
+    frame.contentWindow.postMessage({
+      type: 'setUploadConfig',
+      payload: { apiUrl: 'https://your-domain.com/upload.php', authToken: 'your-secret-token' }
+    }, '*');
+  }
+});
+
+function loadContent() {
+  // 示例：从 Tauri 命令读取文件后写入编辑器
+  if (window.__TAURI__) {
+    window.__TAURI__.invoke('read_doc').then(md => {
+      frame.contentWindow.GlobalMD.setContent(md);
+    });
+  } else {
+    frame.contentWindow.GlobalMD.setContent('# Tauri 示例\n\n从 Tauri 后端读取的内容。');
+  }
+}
+
+function saveContent() {
+  const md = frame.contentWindow.GlobalMD.getContent();
+  if (window.__TAURI__) {
+    window.__TAURI__.invoke('save_doc', { content: md });
+  } else {
+    console.log('当前内容：', md);
+  }
+}
+
+function clearEditor() {
+  frame.contentWindow.GlobalMD.clear();
+}
+</script>
+</body>
+</html>

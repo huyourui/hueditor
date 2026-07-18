@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HuEditor</title>
+<style>
+/* ==================== 主题变量：可直接修改 ==================== */
+:root {
+  --primary: #2563eb;        /* 主色 */
+  --bg: #f8fafc;             /* 页面背景 */
+  --surface: #ffffff;        /* 面板背景 */
+  --text: #1e293b;           /* 正文色 */
+  --muted: #64748b;          /* 次要文字 */
+  --border: #e2e8f0;         /* 边框 */
+  --radius: 6px;             /* 圆角 */
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ==================== 顶部工具栏 ==================== */
+#toolbar {
+  min-height: 48px;
+  height: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  gap: 4px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow);
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-right: 1px solid var(--border);
+  flex-shrink: 0;
+  margin: 2px 0;
+}
+.tool-group:last-child { border-right: none; }
+
+.btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s;
+  position: relative;
+}
+.btn:hover { background: var(--bg); }
+.btn:active { background: var(--border); }
+.btn svg { width: 16px; height: 16px; fill: currentColor; pointer-events: none; }
+.btn .label { margin-left: 4px; }
+
+/* 上传按钮特殊样式 */
+.btn-upload { color: var(--primary); }
+
+/* ==================== 主编辑区 ==================== */
+#main {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+.pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+#editorPane { border-right: 1px solid var(--border); }
+
+.pane-header {
+  height: 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+#editor {
+  flex: 1;
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  padding: 16px;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.7;
+  background: var(--surface);
+  color: var(--text);
+  tab-size: 4;
+}
+
+#preview {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--surface);
+}
+
+/* 视图模式 */
+body.view-edit #previewPane { display: none; }
+body.view-edit #editorPane { border-right: none; }
+body.view-preview #editorPane { display: none; }
+body.view-preview #previewPane { border-left: none; }
+
+/* ==================== 响应式：移动端上下堆叠 ==================== */
+@media (max-width: 767px) {
+  #main { flex-direction: column; }
+  #editorPane { border-right: none; border-bottom: 1px solid var(--border); }
+  .pane { flex: none; height: 50%; }
+  body.view-edit .pane { height: 100%; }
+  body.view-preview .pane { height: 100%; }
+}
+
+/* ==================== 预览区 Markdown 样式 ==================== */
+#preview > *:first-child { margin-top: 0; }
+#preview h1, #preview h2, #preview h3, #preview h4, #preview h5, #preview h6 {
+  margin: 24px 0 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+#preview h1 { font-size: 2em; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+#preview h2 { font-size: 1.6em; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+#preview h3 { font-size: 1.3em; }
+#preview h4 { font-size: 1.15em; }
+#preview h5 { font-size: 1em; }
+#preview h6 { font-size: .9em; color: var(--muted); }
+#preview p { margin: 0 0 12px; line-height: 1.75; }
+#preview a { color: var(--primary); text-decoration: none; }
+#preview a:hover { text-decoration: underline; }
+#preview strong { font-weight: 600; }
+#preview em { font-style: italic; }
+#preview del { text-decoration: line-through; color: var(--muted); }
+#preview mark { background: #fef08a; padding: 0 3px; border-radius: 3px; color: inherit; }
+#preview code {
+  font-family: var(--mono);
+  background: var(--bg);
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: .9em;
+  color: #c7254e;
+}
+#preview pre {
+  background: #1e293b;
+  color: #e2e8f0;
+  padding: 14px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  margin: 0 0 16px;
+  line-height: 1.6;
+}
+#preview pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 13px;
+}
+#preview blockquote {
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border-left: 4px solid var(--primary);
+  background: var(--bg);
+  color: var(--muted);
+}
+#preview blockquote blockquote { margin-top: 8px; margin-bottom: 0; }
+#preview ul, #preview ol { margin: 0 0 16px; padding-left: 2em; }
+#preview li { margin: 4px 0; }
+#preview ul ul, #preview ol ol, #preview ul ol, #preview ol ul { margin-bottom: 4px; }
+#preview input[type="checkbox"] { margin-right: 6px; vertical-align: middle; }
+#preview hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+#preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 16px;
+  overflow-x: auto;
+  display: block;
+}
+#preview th, #preview td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+}
+#preview th { background: var(--bg); font-weight: 600; }
+#preview tbody tr:nth-child(even) { background: var(--bg); }
+#preview img { max-width: 100%; height: auto; border-radius: var(--radius); }
+#preview video { max-width: 100%; border-radius: var(--radius); background: #000; }
+
+/* 目录 */
+#preview .toc {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+#preview .toc-title { font-weight: 600; margin-bottom: 8px; }
+#preview .toc ul { margin: 0; padding-left: 1.2em; }
+#preview .toc a { color: var(--text); }
+
+/* 脚注 */
+#preview .footnotes { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 12px; font-size: .9em; color: var(--muted); }
+#preview .footnotes ol { padding-left: 1.5em; }
+#preview .footnote-back { margin-left: 6px; }
+
+/* 代码高亮配色 */
+.hljs-keyword { color: #c678dd; }
+.hljs-string { color: #98c379; }
+.hljs-number { color: #d19a66; }
+.hljs-comment { color: #5c6370; font-style: italic; }
+.hljs-function { color: #61afef; }
+.hljs-tag { color: #e06c75; }
+.hljs-attr { color: #d19a66; }
+.hljs-operator { color: #56b6c2; }
+.hljs-builtin { color: #e5c07b; }
+
+/* LaTeX */
+.latex-inline { font-style: italic; }
+.latex-block { text-align: center; margin: 16px 0; font-size: 1.1em; }
+.latex-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; }
+.latex-num { border-bottom: 1px solid currentColor; padding: 0 4px; }
+.latex-den { padding: 0 4px; }
+.latex-sqrt { border-top: 1px solid currentColor; padding: 0 4px; display: inline-block; }
+
+/* ==================== 弹窗与进度条 ==================== */
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+#overlay.show { display: flex; }
+.dialog {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  padding: 20px;
+  min-width: 300px;
+  max-width: 90vw;
+}
+.dialog-title { font-weight: 600; margin-bottom: 12px; }
+.progress-wrap { width: 100%; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin: 12px 0; }
+#progressBar { height: 100%; width: 0%; background: var(--primary); transition: width .2s; }
+#progressText { font-size: 12px; color: var(--muted); text-align: center; }
+.dialog-actions { margin-top: 16px; text-align: right; }
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.btn-primary:hover { opacity: .9; }
+
+/* Toast 提示 */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(20px);
+  background: rgba(30,41,59,0.92);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .25s;
+  z-index: 200;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body class="view-both">
+
+<!-- ==================== 工具栏 ==================== -->
+<div id="toolbar">
+  <div class="tool-group">
+    <button class="btn" data-action="h1" title="标题 1">H1</button>
+    <button class="btn" data-action="h2" title="标题 2">H2</button>
+    <button class="btn" data-action="h3" title="标题 3">H3</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn" data-action="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+    <button class="btn" data-action="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+    <button class="btn" data-action="strike" title="删除线">S</button>
+    <button class="btn" data-action="mark" title="高亮">M</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn" data-action="ul" title="无序列表">•</button>
+    <button class="btn" data-action="ol" title="有序列表">1.</button>
+    <button class="btn" data-action="task" title="任务清单">☑</button>
+    <button class="btn" data-action="quote" title="引用">"</button>
+    <button class="btn" data-action="hr" title="分割线">—</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn" data-action="table" title="表格">▦</button>
+    <button class="btn" data-action="code" title="行内代码">&lt;/&gt;</button>
+    <button class="btn" data-action="fence" title="代码块">{}</button>
+    <button class="btn" data-action="formula" title="公式">∑</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn" data-action="alignLeft" title="左对齐">≡</button>
+    <button class="btn" data-action="alignCenter" title="居中">≡</button>
+    <button class="btn" data-action="alignRight" title="右对齐">≡</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn btn-upload" data-action="uploadImage" title="上传图片">图</button>
+    <button class="btn btn-upload" data-action="uploadVideo" title="上传视频">影</button>
+    <button class="btn btn-upload" data-action="uploadDoc" title="上传文档">档</button>
+  </div>
+  <div class="tool-group">
+    <button class="btn" data-action="viewBoth" title="双栏">双栏</button>
+    <button class="btn" data-action="viewEdit" title="仅编辑">编辑</button>
+    <button class="btn" data-action="viewPreview" title="仅预览">预览</button>
+  </div>
+</div>
+
+<!-- ==================== 编辑与预览主区域 ==================== -->
+<div id="main">
+  <div id="editorPane" class="pane">
+    <div class="pane-header"><span>Markdown 源码</span><span id="countInfo">0 字</span></div>
+    <textarea id="editor" placeholder="在此输入 Markdown..."></textarea>
+  </div>
+  <div id="previewPane" class="pane">
+    <div class="pane-header"><span>实时预览</span></div>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<!-- ==================== 隐藏的文件上传控件 ==================== -->
+<input type="file" id="fileImage" multiple accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+<input type="file" id="fileVideo" multiple accept="video/mp4" style="display:none">
+<input type="file" id="fileDoc" multiple accept=".pdf,.doc,.docx,.xlsx,.zip,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip,text/plain" style="display:none">
+
+<!-- ==================== 上传进度弹窗 ==================== -->
+<div id="overlay">
+  <div class="dialog">
+    <div class="dialog-title" id="dialogTitle">文件上传中</div>
+    <div class="progress-wrap"><div id="progressBar"></div></div>
+    <div id="progressText">0%</div>
+    <div class="dialog-actions"><button class="btn-primary" id="dialogOk">确定</button></div>
+  </div>
+</div>
+
+<!-- ==================== Toast 提示 ==================== -->
+<div id="toast"></div>
+
+<script>
+/* ==================== 全局常量与配置 ==================== */
+// 版本号，后续升级时手动递增
+const HUEDITOR_VERSION = '1.0.0';
+
+// 编辑器默认配置
+const DEFAULT_CONFIG = {
+  uploadApi: '',           // 上传接口地址，外部通过 setUploadConfig 设置
+  authToken: '',           // 鉴权 Token
+  maxSizeImage: 10 * 1024 * 1024,   // 图片单文件最大 10MB
+  maxSizeVideo: 100 * 1024 * 1024,  // 视频单文件最大 100MB
+  maxSizeDoc: 50 * 1024 * 1024,     // 文档单文件最大 50MB
+  allowedImage: ['jpg','jpeg','png','gif','webp'],
+  allowedVideo: ['mp4'],
+  allowedDoc: ['pdf','doc','docx','xlsx','zip','txt'],
+  debounceMs: 200          // 输入防抖毫秒数
+};
+
+/* ==================== 通用工具函数 ==================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const trim = s => String(s).replace(/^\s+|\s+$/g, '');
+const slug = s => 'h-' + String(s).toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g, '-').replace(/^-|-$/g, '') || 'heading';
+const ext = name => { const i = name.lastIndexOf('.'); return i > -1 ? name.slice(i+1).toLowerCase() : ''; };
+const humanSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB';
+
+/* ==================== Markdown 解析引擎 ==================== */
+const MD = (function(){
+  // 代码高亮：按语言分词后，对普通文本做 HTML 转义，对 token 加样式
+  function highlight(code, lang){
+    if(!lang) return esc(code);
+    lang = lang.toLowerCase();
+    const tokens = getLangTokens(lang);
+    if(!tokens.length) return esc(code);
+    // 合并所有 token 正则（无捕获组，靠外层括号分组）
+    const combined = new RegExp(tokens.map(t => '(' + t.re.source + ')').join('|'), 'gm');
+    let out = '';
+    let last = 0;
+    code.replace(combined, (m, ...args) => {
+      const offset = args[args.length - 2];
+      out += esc(code.slice(last, offset));
+      // 确定命中了哪一个 token 分组
+      const groups = args.slice(0, tokens.length);
+      let cls = '';
+      for(let i = 0; i < groups.length; i++){
+        if(groups[i] !== undefined){ cls = tokens[i].cls; break; }
+      }
+      out += `<span class="hljs-${cls}">${esc(m)}</span>`;
+      last = offset + m.length;
+      return m;
+    });
+    out += esc(code.slice(last));
+    return out;
+  }
+
+  // 各语言 token 规则（re 内部必须使用非捕获组）
+  function getLangTokens(lang){
+    const jsKw = '\\b(?:function|return|if|else|for|while|do|switch|case|break|continue|new|this|typeof|var|let|const|class|extends|import|export|from|async|await|try|catch|finally|throw|true|false|null|undefined)\\b';
+    const pyKw = '\\b(?:def|class|return|if|elif|else|for|while|import|from|as|try|except|finally|raise|lambda|and|or|not|in|is|True|False|None)\\b';
+    const sqlKw = '\\b(?:SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|LEFT|RIGHT|INNER|OUTER|ON|GROUP|ORDER|BY|HAVING|LIMIT|CREATE|TABLE|VALUES|AND|OR|NOT|NULL|AS|DISTINCT)\\b';
+    const commonNum = '\\b\\d+(?:\\.\\d+)?\\b';
+    const map = {
+      js: [
+        { re: /\/\/.*|\/\*[\s\S]*?\*\//, cls: 'comment' },
+        { re: /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/, cls: 'string' },
+        { re: new RegExp(jsKw), cls: 'keyword' },
+        { re: /\b\d+(?:\.\d+)?\b/, cls: 'number' }
+      ],
+      javascript: 'js', typescript: 'js', ts: 'js', json: 'js',
+      html: [
+        { re: /<[^>]+>/, cls: 'tag' },
+        { re: /&(?:#?[a-zA-Z0-9]+);/, cls: 'builtin' }
+      ],
+      xml: 'html',
+      css: [
+        { re: /\/\*[\s\S]*?\*\//, cls: 'comment' },
+        { re: /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, cls: 'string' },
+        { re: /[\w-]+(?=:)/, cls: 'attr' },
+        { re: /:\s*[^;{}]+/, cls: 'string' }
+      ],
+      python: [
+        { re: /#.*/, cls: 'comment' },
+        { re: /"""(?:[^"\\]|\\.)*?"""|'''(?:[^'\\]|\\.)*?'''|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, cls: 'string' },
+        { re: new RegExp(pyKw), cls: 'keyword' },
+        { re: /\b\d+(?:\.\d+)?\b/, cls: 'number' }
+      ],
+      py: 'python',
+      sql: [
+        { re: new RegExp(sqlKw, 'i'), cls: 'keyword' },
+        { re: /'(?:[^'\\]|\\.)*'/, cls: 'string' },
+        { re: /\b\d+(?:\.\.\d+)?\b/, cls: 'number' }
+      ],
+      bash: [
+        { re: /#.*/, cls: 'comment' },
+        { re: /\$\w+|\$\{[^}]+\}/, cls: 'builtin' },
+        { re: /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, cls: 'string' }
+      ],
+      sh: 'bash', shell: 'bash'
+    };
+    let spec = map[lang];
+    if(typeof spec === 'string') spec = map[spec];
+    return spec || [];
+  }
+
+  // 简易 LaTeX 渲染
+  function renderLatex(tex, display){
+    tex = esc(tex);
+    tex = tex.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="latex-frac"><span class="latex-num">$1</span><span class="latex-den">$2</span></span>');
+    tex = tex.replace(/\\sqrt\{([^}]+)\}/g, '√<span class="latex-sqrt">$1</span>');
+    tex = tex.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^(\w)/g, '<sup>$1</sup>');
+    tex = tex.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_(\w)/g, '<sub>$1</sub>');
+    tex = tex.replace(/\\\w+/g, m => ({'\\times':'×','\\div':'÷','\\pm':'±','\\infty':'∞','\\alpha':'α','\\beta':'β','\\gamma':'γ','\\delta':'δ','\\theta':'θ','\\pi':'π','\\sum':'∑','\\int':'∫','\\to':'→','\\cdot':'·','\\le':'≤','\\ge':'≥','\\neq':'≠','\\approx':'≈'}[m] || m));
+    return display ? `<div class="latex-block">${tex}</div>` : `<span class="latex-inline">${tex}</span>`;
+  }
+
+  // 行内解析器：处理链接、图片、强调、代码、公式、脚注等
+  function inline(src, env){
+    // 保护特殊片段的 token 机制
+    const tokens = [];
+    const save = html => { tokens.push(html); return '\x00' + (tokens.length-1) + '\x00'; };
+
+    // 1. 转义字符（覆盖 CommonMark 可转义标点）
+    src = src.replace(/\\([\\`*_{}[\]()#+\-.!~>"$])/g, '$1');
+
+    // 2. 行内代码 `...`
+    src = src.replace(/(`+)([^`]*?)\1/g, (m, ticks, code) => save('<code>' + esc(code.replace(/^[\s]+|[\s]+$/g, ' ').trim()) + '</code>'));
+
+    // 3. 图片 ![alt](url "title")
+    src = src.replace(/!\[([^\]]*)\]\(([^\s")]+)(?:\s+"([^"]*)")?\)/g, (m, alt, url, title) => save(`<img src="${esc(url)}" alt="${esc(alt)}"${title ? ` title="${esc(title)}"` : ''}>`));
+
+    // 4. 链接 [text](url "title")
+    src = src.replace(/\[([^\]]+)\]\(([^\s")]+)(?:\s+"([^"]*)")?\)/g, (m, text, url, title) => save(`<a href="${esc(url)}"${title ? ` title="${esc(title)}"` : ''}>${inline(text, env)}</a>`));
+
+    // 5. 脚注引用 [^id]
+    src = src.replace(/\[\^([^\]]+)\]/g, (m, id) => {
+      env.usedFootnotes = env.usedFootnotes || {};
+      env.usedFootnotes[id] = 1;
+      return save(`<sup class="footnote-ref"><a href="#fn-${esc(id)}" id="fnref-${esc(id)}">[${esc(id)}]</a></sup>`);
+    });
+
+    // 6. 块级公式 $$...$$（在行内解析前先处理跨行的已在块级处理，这里仅处理单行残余）
+    src = src.replace(/\$\$([^\$]+)\$\$/g, (m, tex) => save(renderLatex(tex, true)));
+    // 行内公式 $...$
+    src = src.replace(/\$([^\$\s][^\$]*)\$/g, (m, tex) => save(renderLatex(tex, false)));
+
+    // 7. 删除线 ~~...~~
+    src = src.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    // 8. 高亮 ==...==
+    src = src.replace(/==([^=]+)==/g, '<mark>$1</mark>');
+    // 9. 加粗 **...** / __...__
+    src = src.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '<strong>$1$2</strong>');
+    // 10. 斜体 *...* / _..._（不处理下划线在单词中间的情况，简化）
+    src = src.replace(/\*([^*]+)\*|_([^_]+)_/g, '<em>$1$2</em>');
+
+    // 11. 硬换行：两个以上空格 + 换行
+    src = src.replace(/  \n/g, '<br>\n');
+    // 12. 普通换行与连续空白归一化（段落内单换行视为空格）
+    src = src.replace(/\n/g, ' ').replace(/[ \t]+/g, ' ');
+
+    // 13. 恢复 token
+    src = src.replace(/\x00(\d+)\x00/g, (m, i) => tokens[+i]);
+    return src;
+  }
+
+  // 判断行是否为 thematic break
+  function isRule(line){
+    return /^(?:\*{3,}|-{3,}|_{3,})\s*$/.test(line);
+  }
+
+  // 判断表格分隔行
+  function isTableSep(line){
+    return /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line);
+  }
+
+  // 解析表格（接收 env 以便传递目录与脚注上下文）
+  function parseTable(lines, i, env){
+    const header = lines[i].trim();
+    const sep = lines[i+1] ? lines[i+1].trim() : '';
+    if(!isTableSep(sep)) return null;
+    const aligns = sep.split('|').map(cell => {
+      const c = cell.trim();
+      if(c.startsWith(':') && c.endsWith(':')) return 'center';
+      if(c.endsWith(':')) return 'right';
+      return 'left';
+    }).filter((_, idx, arr) => idx > 0 && idx < arr.length-1 || arr.length <= 2);
+    let body = '<thead><tr>';
+    header.replace(/^\|/, '').replace(/\|$/, '').split('|').forEach((cell, idx) => {
+      body += `<th${aligns[idx] && aligns[idx] !== 'left' ? ` align="${aligns[idx]}"` : ''}>${inline(cell.trim(), env)}</th>`;
+    });
+    body += '</tr></thead><tbody>';
+    let j = i + 2;
+    while(j < lines.length && lines[j].trim().startsWith('|')){
+      body += '<tr>';
+      lines[j].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').forEach((cell, idx) => {
+        body += `<td${aligns[idx] && aligns[idx] !== 'left' ? ` align="${aligns[idx]}"` : ''}>${inline(cell.trim(), env)}</td>`;
+      });
+      body += '</tr>';
+      j++;
+    }
+    body += '</tbody>';
+    return { html: `<table>${body}</table>`, next: j };
+  }
+
+  // 解析列表（支持无序/有序/任务清单与多级嵌套）
+  function parseList(lines, i, env){
+    const first = lines[i];
+    const bulletRe = /^\s*([*+-])\s+(?:\[([ xX])\]\s+)?/;
+    const orderedRe = /^\s*(\d+)\.\s+/;
+    const firstBullet = bulletRe.exec(first);
+    const firstOrdered = orderedRe.exec(first);
+    const isOrdered = !!firstOrdered;
+    const tag = isOrdered ? 'ol' : 'ul';
+    const baseIndent = first.match(/^\s*/)[0].length;
+    let html = `<${tag}${firstBullet && firstBullet[2] !== undefined ? ' class="task-list"' : ''}>`;
+    let j = i;
+    let currentItemLines = [];   // 当前列表项的行内容
+    let inItem = false;          // 是否正在收集列表项
+    let taskChecked = '';        // 任务清单选中状态
+
+    // 刷新当前列表项到 HTML
+    function flushItem(){
+      if(!inItem) return;
+      const itemText = currentItemLines.join('\n');
+      let itemHtml = parseBlocks(itemText, env, true); // 递归解析块级，共享 env
+      if(taskChecked) itemHtml = `<input type="checkbox" disabled${taskChecked}> ` + itemHtml;
+      html += `<li>${itemHtml}</li>`;
+      currentItemLines = [];
+      inItem = false;
+      taskChecked = '';
+    }
+
+    while(j < lines.length){
+      const line = lines[j];
+      const b = bulletRe.exec(line);
+      const o = orderedRe.exec(line);
+      const curIndent = line.match(/^\s*/)[0].length;
+      const curType = b ? 'ul' : (o ? 'ol' : null);
+
+      // 非列表行或缩进小于基准，结束整个列表
+      if(!curType || curIndent < baseIndent){ flushItem(); break; }
+
+      // 同一层级的新的列表项
+      if(curType && curIndent === baseIndent){
+        flushItem();
+        inItem = true;
+        if(b && b[2] !== undefined) taskChecked = b[2].toLowerCase() === 'x' ? ' checked' : '';
+        const rest = line.replace(isOrdered ? /^\s*\d+\.\s+/ : /^\s*[*+-]\s+(?:\[[ xX]\]\s+)?/, '');
+        currentItemLines.push(rest);
+        j++;
+        continue;
+      }
+
+      // 缩进更多：作为当前项的延续或嵌套内容
+      if(inItem){
+        currentItemLines.push(curIndent > baseIndent ? line.slice(baseIndent + 2) : line.trim());
+        j++;
+      } else {
+        break;
+      }
+    }
+    flushItem();
+    html += `</${tag}>`;
+    return { html, next: j };
+  }
+
+  // 解析代码块围栏
+  function parseFence(lines, i){
+    const m = /^\s*`{3,}(\S*)\s*$/.exec(lines[i]);
+    if(!m) return null;
+    const lang = m[1];
+    let j = i + 1;
+    let code = [];
+    while(j < lines.length && !/^\s*`{3,}\s*$/.test(lines[j])){
+      code.push(lines[j]);
+      j++;
+    }
+    if(j >= lines.length) j = lines.length;
+    else j++;
+    const codeHtml = highlight(code.join('\n'), lang);
+    return { html: `<pre><code${lang ? ` class="language-${esc(lang)}"` : ''}>${codeHtml}</code></pre>`, next: j };
+  }
+
+  // 解析缩进代码块（CommonMark 标准：至少 4 个空格）
+  function parseIndentedCode(lines, i){
+    if(!/^ {4,}/.test(lines[i])) return null;
+    let code = [];
+    let j = i;
+    while(j < lines.length){
+      const line = lines[j];
+      if(line.trim() === ''){ code.push(''); j++; continue; }
+      if(/^ {4,}/.test(line)){ code.push(line.slice(4)); j++; }
+      else break;
+    }
+    return { html: `<pre><code>${esc(code.join('\n'))}</code></pre>`, next: j };
+  }
+
+  // 解析引用块（接收 env 传递上下文）
+  function parseQuote(lines, i, env){
+    let content = [];
+    let j = i;
+    while(j < lines.length && /^\s*>\s?/.test(lines[j])){
+      content.push(lines[j].replace(/^\s*>\s?/, ''));
+      j++;
+    }
+    const inner = parseBlocks(content.join('\n'), env, false);
+    return { html: `<blockquote>\n${inner}\n</blockquote>`, next: j };
+  }
+
+  // 主块级解析器
+  // isListItem: 是否正在解析列表项内部，用于限制某些块
+  function parseBlocks(src, env, isListItem){
+    env = env || { toc: [], footnotes: {}, usedFootnotes: {} };
+    let lines = src.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    let out = '';
+    let i = 0;
+
+    while(i < lines.length){
+      let line = lines[i];
+      const blank = line.trim() === '';
+      if(blank){ i++; continue; }
+
+      // 目录占位 [TOC]
+      if(/^\s*\[TOC\]\s*$/.test(line)){
+        out += '\x00TOC\x00';
+        i++; continue;
+      }
+
+      // 块级公式 $$...$$
+      if(line.trim() === '$$'){
+        let j = i + 1, tex = [];
+        while(j < lines.length && lines[j].trim() !== '$$'){ tex.push(lines[j]); j++; }
+        out += renderLatex(tex.join('\n'), true) + '\n';
+        i = j + 1;
+        continue;
+      }
+
+      // ATX 标题
+      let hm = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+      if(hm){
+        const level = hm[1].length;
+        const raw = hm[2].trim();
+        const id = slug(raw);
+        env.toc.push({ level, text: raw, id });
+        out += `<h${level} id="${id}">${inline(raw, env)}</h${level}>\n`;
+        i++; continue;
+      }
+
+      // Setext 标题（H1/H2）
+      if(i + 1 < lines.length && lines[i+1].trim() !== '' && /^=+$/.test(lines[i+1].trim())){
+        const id = slug(line.trim());
+        env.toc.push({ level: 1, text: line.trim(), id });
+        out += `<h1 id="${id}">${inline(line.trim(), env)}</h1>\n`;
+        i += 2; continue;
+      }
+      if(i + 1 < lines.length && lines[i+1].trim() !== '' && /^-+$/.test(lines[i+1].trim())){
+        const id = slug(line.trim());
+        env.toc.push({ level: 2, text: line.trim(), id });
+        out += `<h2 id="${id}">${inline(line.trim(), env)}</h2>\n`;
+        i += 2; continue;
+      }
+
+      // 水平分割线
+      if(isRule(line)){
+        out += '<hr>\n';
+        i++; continue;
+      }
+
+      // 代码围栏
+      let fence = parseFence(lines, i);
+      if(fence){ out += fence.html + '\n'; i = fence.next; continue; }
+
+      // 缩进代码块
+      let indented = parseIndentedCode(lines, i);
+      if(indented){ out += indented.html + '\n'; i = indented.next; continue; }
+
+      // 表格
+      if(i + 1 < lines.length && /^\s*\|/.test(line)){
+        let table = parseTable(lines, i, env);
+        if(table){ out += table.html + '\n'; i = table.next; continue; }
+      }
+
+      // 引用
+      if(/^\s*>/.test(line)){
+        let q = parseQuote(lines, i, env);
+        out += q.html + '\n';
+        i = q.next; continue;
+      }
+
+      // 列表
+      if(/^\s*([*+-])\s+(?:\[[ xX]\]\s+)?/.test(line) || /^\s*\d+\.\s+/.test(line)){
+        let list = parseList(lines, i, env);
+        out += list.html + '\n';
+        i = list.next; continue;
+      }
+
+      // 段落（累积直到空行或块级元素，包含缩进代码块触发条件）
+      let paras = [line];
+      i++;
+      while(i < lines.length && lines[i].trim() !== '' &&
+            !/^(#{1,6}\s|>|\s{4,}|\s*[*+-]\s+|\s*\d+\.\s+|\s*\||\s*`{3,}|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i])){
+        paras.push(lines[i]);
+        i++;
+      }
+      let text = paras.join('\n').replace(/^\s+/, '');
+      // 检查 align 标记（通过工具栏生成）
+      let align = null;
+      const alignMatch = text.match(/^\[align:(left|center|right)\]\s*/);
+      if(alignMatch){ align = alignMatch[1]; text = text.slice(alignMatch[0].length); }
+      out += `<p${align ? ` align="${align}"` : ''}>${inline(text, env)}</p>\n`;
+    }
+
+    // 替换目录占位
+    if(out.indexOf('\x00TOC\x00') > -1 && env.toc.length){
+      let tocHtml = '<div class="toc"><div class="toc-title">目录</div><ul>';
+      env.toc.forEach(h => {
+        tocHtml += `<li><a href="#${h.id}">${esc(h.text)}</a></li>`;
+      });
+      tocHtml += '</ul></div>';
+      out = out.replace(/\x00TOC\x00/g, tocHtml);
+    } else {
+      out = out.replace(/\x00TOC\x00/g, '');
+    }
+
+    // 渲染脚注
+    if(Object.keys(env.usedFootnotes || {}).length){
+      let fnHtml = '<div class="footnotes"><ol>';
+      Object.keys(env.usedFootnotes).forEach(id => {
+        const text = env.footnotes[id] || '';
+        fnHtml += `<li id="fn-${esc(id)}">${inline(text, env)} <a href="#fnref-${esc(id)}" class="footnote-back">↩</a></li>`;
+      });
+      fnHtml += '</ol></div>';
+      out += fnHtml;
+    }
+
+    return out;
+  }
+
+  // 预处理：提取脚注定义 [^id]: text
+  function preprocessFootnotes(src){
+    const footnotes = {};
+    src = src.replace(/\[\^([^\]]+)\]:\s*(.+?)(?=\n\[\^|\n\n|$)/gs, (m, id, text) => {
+      footnotes[id] = text.replace(/\n\s+/g, ' ').trim();
+      return '';
+    });
+    return { src: src.trim(), footnotes };
+  }
+
+  return {
+    render(src){
+      const { src: clean, footnotes } = preprocessFootnotes(src);
+      const env = { toc: [], footnotes, usedFootnotes: {} };
+      return parseBlocks(clean, env, false);
+    }
+  };
+})();
+
+/* ==================== 编辑器应用逻辑 ==================== */
+const App = (function(){
+  let config = Object.assign({}, DEFAULT_CONFIG);
+  let timer = null;
+  let currentView = 'both';
+  let uploadBeforeHook = null; // 上传前置回调
+  let uploadSuccessHook = null; // 上传成功回调
+
+  const editor = $('editor');
+  const preview = $('preview');
+  const countInfo = $('countInfo');
+
+  // 初始化
+  function init(){
+    bindToolbar();
+    bindInputs();
+    bindKeyboard();
+    bindScrollSync();
+    updatePreview();
+  }
+
+  // 设置内容
+  function setContent(text){
+    editor.value = text == null ? '' : String(text);
+    updatePreview();
+  }
+
+  // 获取内容
+  function getContent(){ return editor.value; }
+
+  // 清空
+  function clear(){ editor.value = ''; updatePreview(); }
+
+  // 更新字数
+  function updateCount(){
+    countInfo.textContent = editor.value.length + ' 字';
+  }
+
+  // 防抖预览
+  function updatePreview(){
+    if(timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      preview.innerHTML = MD.render(editor.value);
+      updateCount();
+    }, config.debounceMs);
+  }
+
+  // 在光标处插入文本，支持选区包裹
+  function insertText(before, after, placeholder){
+    after = after || '';
+    placeholder = placeholder || '';
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const val = editor.value;
+    const selected = val.slice(start, end) || placeholder;
+    const replacement = before + selected + after;
+    editor.value = val.slice(0, start) + replacement + val.slice(end);
+    editor.selectionStart = start + before.length;
+    editor.selectionEnd = editor.selectionStart + selected.length;
+    editor.focus();
+    updatePreview();
+  }
+
+  // 在选区所在行或选中文本前加前缀
+  function prefixLines(prefix, onlyWhenEmpty){
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const val = editor.value;
+    const before = val.lastIndexOf('\n', start - 1) + 1;
+    const after = val.indexOf('\n', end);
+    const areaEnd = after === -1 ? val.length : after;
+    let block = val.slice(before, areaEnd);
+    const lines = block.split('\n');
+    if(onlyWhenEmpty && lines.some(l => l.trim() !== '' && !l.startsWith(prefix))){
+      // 混合内容，不处理
+    }
+    block = lines.map(l => {
+      if(prefix === '> ') return (l.startsWith('> ') ? '' : '> ') + l;
+      if(l.startsWith(prefix)) return l.slice(prefix.length);
+      return prefix + l;
+    }).join('\n');
+    editor.value = val.slice(0, before) + block + val.slice(areaEnd);
+    editor.selectionStart = before;
+    editor.selectionEnd = before + block.length;
+    editor.focus();
+    updatePreview();
+  }
+
+  // 工具栏绑定
+  function bindToolbar(){
+    $('toolbar').addEventListener('click', e => {
+      const btn = e.target.closest('.btn');
+      if(!btn) return;
+      const action = btn.dataset.action;
+      switch(action){
+        case 'h1': insertText('# ', '\n\n', '标题'); break;
+        case 'h2': insertText('## ', '\n\n', '标题'); break;
+        case 'h3': insertText('### ', '\n\n', '标题'); break;
+        case 'bold': insertText('**', '**', '加粗'); break;
+        case 'italic': insertText('*', '*', '斜体'); break;
+        case 'strike': insertText('~~', '~~', '删除线'); break;
+        case 'mark': insertText('==', '==', '高亮'); break;
+        case 'ul': prefixLines('- '); break;
+        case 'ol': prefixLines('1. '); break;
+        case 'task': prefixLines('- [ ] '); break;
+        case 'quote': prefixLines('> '); break;
+        case 'hr': insertText('\n\n---\n\n', '', ''); break;
+        case 'code': insertText('`', '`', 'code'); break;
+        case 'fence': insertText('```\n', '\n```\n', '代码'); break;
+        case 'formula': insertText('$', '$', 'x^2'); break;
+        case 'table': insertText('\n| 标题 | 标题 |\n| --- | --- |\n| 内容 | 内容 |\n', '', ''); break;
+        case 'alignLeft': insertText('[align:left] ', '\n\n', '左对齐文本'); break;
+        case 'alignCenter': insertText('[align:center] ', '\n\n', '居中文本'); break;
+        case 'alignRight': insertText('[align:right] ', '\n\n', '右对齐文本'); break;
+        case 'uploadImage': $('fileImage').click(); break;
+        case 'uploadVideo': $('fileVideo').click(); break;
+        case 'uploadDoc': $('fileDoc').click(); break;
+        case 'viewBoth': setView('both'); break;
+        case 'viewEdit': setView('edit'); break;
+        case 'viewPreview': setView('preview'); break;
+      }
+    });
+  }
+
+  // 视图切换
+  function setView(mode){
+    document.body.classList.remove('view-both','view-edit','view-preview');
+    document.body.classList.add('view-' + mode);
+    currentView = mode;
+    if(mode !== 'edit') updatePreview();
+  }
+
+  // 键盘快捷键
+  function bindKeyboard(){
+    editor.addEventListener('keydown', e => {
+      if(e.key === 'Tab'){
+        e.preventDefault();
+        insertText('  ', '', '');
+        return;
+      }
+      // Shift+Enter：插入硬换行标签，预览即时生效
+      if(e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey){
+        e.preventDefault();
+        insertText('<br>\n', '', '');
+        return;
+      }
+      // 回车键优化：普通段落中按一次回车即产生新段落（插入空行）
+      if(e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey){
+        const val = editor.value;
+        const start = editor.selectionStart;
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const lineEnd = val.indexOf('\n', start);
+        const currentLine = val.slice(lineStart, lineEnd === -1 ? val.length : lineEnd);
+        // 仅对普通文本段落生效，避开列表、引用、代码、标题等特殊块
+        const isSpecial = /^\s*([*+-]\s+(?:\[[ xX]\]\s+)?|\d+\.\s+|>\s*|#{1,6}\s|```|\s{4,})/.test(currentLine);
+        if(!isSpecial){
+          e.preventDefault();
+          insertText('\n\n', '', '');
+          return;
+        }
+      }
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b'){
+        e.preventDefault();
+        insertText('**', '**', '加粗');
+        return;
+      }
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i'){
+        e.preventDefault();
+        insertText('*', '*', '斜体');
+        return;
+      }
+    });
+    editor.addEventListener('input', updatePreview);
+  }
+
+  // 编辑区与预览区滚动同步
+  function bindScrollSync(){
+    let syncing = false;
+    function syncFrom(src, dst){
+      if(syncing) return;
+      syncing = true;
+      requestAnimationFrame(() => {
+        const srcMax = src.scrollHeight - src.clientHeight;
+        const dstMax = dst.scrollHeight - dst.clientHeight;
+        if(srcMax > 0 && dstMax > 0){
+          const ratio = src.scrollTop / srcMax;
+          dst.scrollTop = ratio * dstMax;
+        }
+        syncing = false;
+      });
+    }
+    editor.addEventListener('scroll', () => syncFrom(editor, preview));
+    preview.addEventListener('scroll', () => syncFrom(preview, editor));
+  }
+
+  // 上传配置
+  function setUploadConfig(apiUrl, authToken){
+    config.uploadApi = apiUrl || '';
+    config.authToken = authToken || '';
+  }
+
+  // 上传前置回调
+  function onUploadBefore(fn){ uploadBeforeHook = fn; }
+
+  // 上传成功回调
+  function onUploadSuccess(fn){ uploadSuccessHook = fn; }
+
+  // 文件上传逻辑
+  function bindInputs(){
+    ['Image','Video','Doc'].forEach(type => {
+      $('file' + type).addEventListener('change', e => {
+        const files = Array.from(e.target.files);
+        e.target.value = ''; // 允许重复选择同一文件
+        files.forEach(file => handleUpload(file, type));
+      });
+    });
+  }
+
+  // 校验文件
+  function validate(file, type){
+    let allowed, maxSize, label;
+    if(type === 'Image'){ allowed = config.allowedImage; maxSize = config.maxSizeImage; label = '图片'; }
+    else if(type === 'Video'){ allowed = config.allowedVideo; maxSize = config.maxSizeVideo; label = '视频'; }
+    else { allowed = config.allowedDoc; maxSize = config.maxSizeDoc; label = '文档'; }
+    const e = ext(file.name);
+    if(!allowed.includes(e)){
+      return { ok: false, msg: `${label}格式不被允许：.${e}\n允许格式：${allowed.join('/')}` };
+    }
+    if(file.size > maxSize){
+      return { ok: false, msg: `${label}超出大小限制：${humanSize(file.size)}，最大允许：${humanSize(maxSize)}` };
+    }
+    return { ok: true };
+  }
+
+  // 上传处理
+  function handleUpload(file, type){
+    const v = validate(file, type);
+    if(!v.ok){ toast(v.msg); return; }
+
+    // 前置回调：同步函数或回调函数
+    const proceed = ok => {
+      if(!ok) return;
+      doUpload(file, type);
+    };
+    if(typeof uploadBeforeHook === 'function'){
+      // 支持 (file, callback) 形式
+      const len = uploadBeforeHook.length;
+      if(len >= 2) uploadBeforeHook(file, proceed);
+      else if(uploadBeforeHook(file) !== false) proceed(true);
+      else return;
+    } else {
+      proceed(true);
+    }
+  }
+
+  // 执行 POST 上传
+  function doUpload(file, type){
+    if(!config.uploadApi){
+      toast('未配置上传接口，请先调用 GlobalMD.setUploadConfig(apiUrl, token)');
+      return;
+    }
+    showProgress(true, `正在上传 ${file.name}`);
+    const xhr = new XMLHttpRequest();
+    const fd = new FormData();
+    fd.append('file', file);
+
+    xhr.upload.addEventListener('progress', e => {
+      if(e.lengthComputable){
+        const pct = Math.round(e.loaded / e.total * 100);
+        setProgress(pct);
+      }
+    });
+
+    xhr.addEventListener('load', () => {
+      showProgress(false);
+      try {
+        const res = JSON.parse(xhr.responseText);
+        if(res.code !== 0){
+          toast('上传失败：' + (res.message || '未知错误'));
+          return;
+        }
+        const url = res.data.url;
+        const info = { name: res.data.name || file.name, size: res.data.size || file.size, type };
+        insertResource(url, type, info.name);
+        if(typeof uploadSuccessHook === 'function') uploadSuccessHook(url, info);
+        toast('上传成功：' + info.name);
+      } catch(err){
+        toast('上传失败：接口返回异常');
+      }
+    });
+
+    xhr.addEventListener('error', () => { showProgress(false); toast('上传失败：网络错误'); });
+    xhr.addEventListener('abort', () => { showProgress(false); toast('上传已取消'); });
+
+    xhr.open('POST', config.uploadApi, true);
+    if(config.authToken) xhr.setRequestHeader('Authorization', 'Bearer ' + config.authToken);
+    xhr.send(fd);
+  }
+
+  // 根据类型插入 Markdown / 视频标签
+  function insertResource(url, type, name){
+    if(type === 'Image') insertText(`\n![${name}](${url})\n`, '', '');
+    else if(type === 'Video') insertText(`\n<video src="${url}" controls width="100%"></video>\n`, '', '');
+    else insertText(`\n[${name}](${url})\n`, '', '');
+  }
+
+  // 进度弹窗
+  function showProgress(show, title){
+    $('dialogTitle').textContent = title || '文件上传中';
+    $('overlay').classList.toggle('show', show);
+    if(!show) setProgress(0);
+  }
+  function setProgress(pct){
+    $('progressBar').style.width = pct + '%';
+    $('progressText').textContent = pct + '%';
+  }
+  $('dialogOk').addEventListener('click', () => showProgress(false));
+
+  // Toast 提示
+  let toastTimer = null;
+  function toast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  return {
+    init, setContent, getContent, clear,
+    setUploadConfig, onUploadBefore, onUploadSuccess,
+    toast
+  };
+})();
+
+/* ==================== 全局跨语言 API：GlobalMD ==================== */
+const GlobalMD = {
+  version: HUEDITOR_VERSION,
+  getContent(){ return App.getContent(); },
+  setContent(text){ App.setContent(text); },
+  clear(){ App.clear(); },
+  setUploadConfig(apiUrl, authToken){ App.setUploadConfig(apiUrl, authToken); },
+  onUploadBefore(fn){ App.onUploadBefore(fn); },
+  onUploadSuccess(fn){ App.onUploadSuccess(fn); },
+  // 兼容 JS Bridge 命名
+  getMarkdown(){ return App.getContent(); },
+  setMarkdown(text){ App.setContent(text); }
+};
+window.GlobalMD = GlobalMD;
+
+/* ==================== postMessage 双向通信 / JS Bridge 兼容 ==================== */
+// 支持 iframe / WebView / Electron / Tauri / Flutter / 小程序等环境
+window.addEventListener('message', e => {
+  const data = e.data || {};
+  const type = data.type || data.action || data.method;
+  const payload = data.payload !== undefined ? data.payload : data.data;
+  let result;
+  switch(type){
+    case 'getContent': case 'getMarkdown': result = GlobalMD.getContent(); break;
+    case 'setContent': case 'setMarkdown': GlobalMD.setContent(payload); result = true; break;
+    case 'clear': GlobalMD.clear(); result = true; break;
+    case 'setUploadConfig': GlobalMD.setUploadConfig(payload.apiUrl, payload.authToken); result = true; break;
+    case 'insertText': App.setContent(App.getContent() + (payload || '')); result = true; break;
+    default: result = null;
+  }
+  if(data.id){
+    const target = e.source || window.parent;
+    if(target && target.postMessage){
+      target.postMessage({ id: data.id, type: 'response', data: result }, '*');
+    }
+  }
+});
+
+// 主动通知宿主：编辑器已就绪
+function notifyReady(){
+  try {
+    if(window.parent && window.parent !== window){
+      window.parent.postMessage({ type: 'HuEditorReady', version: HUEDITOR_VERSION }, '*');
+    }
+    if(window.flutter_inappwebview && window.flutter_inappwebview.callHandler){
+      window.flutter_inappwebview.callHandler('HuEditorReady', HUEDITOR_VERSION);
+    }
+    // 微信小程序 web-view 环境
+    if(window.wx && window.wx.miniProgram && window.wx.miniProgram.postMessage){
+      window.wx.miniProgram.postMessage({ data: { type: 'HuEditorReady', version: HUEDITOR_VERSION } });
+    }
+  } catch(e){}
+}
+
+// 启动
+App.init();
+notifyReady();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; frame-src 'self';">
+<title>HuEditor Electron 嵌入示例</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; font-family: system-ui, sans-serif; }
+  #toolbar { height: 48px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  button { padding: 6px 12px; cursor: pointer; }
+  #editorFrame { flex: 1; border: none; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button onclick="loadFile()">打开文件</button>
+  <button onclick="saveFile()">保存文件</button>
+  <button onclick="clearEditor()">清空</button>
+</div>
+<!-- Electron 中通过 iframe 加载本地 HuEditor.html -->
+<iframe id="editorFrame" src="../HuEditor.html" sandbox="allow-scripts allow-same-origin"></iframe>
+
+<script>
+const frame = document.getElementById('editorFrame');
+
+// 监听编辑器就绪消息
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'HuEditorReady') {
+    console.log('HuEditor 就绪，版本：', e.data.version);
+    frame.contentWindow.postMessage({
+      type: 'setUploadConfig',
+      payload: { apiUrl: 'https://your-domain.com/upload.php', authToken: 'your-secret-token' }
+    }, '*');
+  }
+});
+
+// 通过 Electron 主进程打开文件
+function loadFile() {
+  if (window.electronAPI) {
+    window.electronAPI.openFile().then(md => {
+      frame.contentWindow.GlobalMD.setContent(md);
+    });
+  } else {
+    frame.contentWindow.GlobalMD.setContent('# Electron 示例\n\n请配置 electronAPI preload 脚本。');
+  }
+}
+
+function saveFile() {
+  const md = frame.contentWindow.GlobalMD.getContent();
+  if (window.electronAPI) {
+    window.electronAPI.saveFile(md);
+  } else {
+    console.log('当前内容：', md);
+  }
+}
+
+function clearEditor() {
+  frame.contentWindow.GlobalMD.clear();
+}
+</script>
+</body>
+</html>
